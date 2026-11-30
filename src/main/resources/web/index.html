@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LuminClass Hub</title>
+<style>
+  :root {
+    --md-primary: #1F5C8B;
+    --md-on-primary: #FFFFFF;
+    --md-primary-container: #CFE4F5;
+    --md-on-primary-container: #0A2B44;
+    --md-secondary-container: #D6E4EF;
+    --md-on-secondary-container: #101C25;
+    --md-tertiary-container: #F5E1A6;
+    --md-on-tertiary-container: #261A00;
+    --md-surface: #FBFCFE;
+    --md-surface-container: #F1F4F8;
+    --md-on-surface: #191C1E;
+    --md-on-surface-variant: #42484D;
+    --md-outline-variant: #C3CBD2;
+
+    /* M3 motion tokens */
+    --md-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+    --md-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+    --md-duration-short2: 100ms;
+    --md-duration-medium2: 300ms;
+    --md-duration-long2: 500ms;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--md-surface);
+    color: var(--md-on-surface);
+    font-family: system-ui, -apple-system, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .top-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 64px;
+    padding: 0 24px;
+    background: var(--md-surface-container);
+  }
+  .brand {
+    font-weight: 600;
+    font-size: 18px;
+    letter-spacing: .2px;
+  }
+  .spacer { flex: 1; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 50px;
+    font-size: 13px;
+    background: var(--md-primary-container);
+    color: var(--md-on-primary-container);
+    transition: background var(--md-duration-medium2) var(--md-easing-standard);
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #2E7D32;
+    box-shadow: 0 0 0 0 rgba(46,125,50,.4);
+    animation: pulse 2.4s var(--md-easing-standard) infinite;
+  }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(46,125,50,.35); }
+    70%  { box-shadow: 0 0 0 10px rgba(46,125,50,0); }
+    100% { box-shadow: 0 0 0 0 rgba(46,125,50,0); }
+  }
+
+  main {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 32px 24px 96px;
+  }
+
+  h1 {
+    font-size: 32px;
+    line-height: 40px;
+    font-weight: 600;
+    margin: 0 0 8px;
+  }
+  .sub {
+    color: var(--md-on-surface-variant);
+    font-size: 14px;
+    margin: 0 0 28px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+  }
+
+  .card {
+    background: var(--md-surface-container);
+    border-radius: 16px;
+    padding: 20px;
+    opacity: 0;
+    transform: translateY(8px);
+    animation: fadeThrough var(--md-duration-long2) var(--md-easing-emphasized) forwards;
+  }
+  .card:nth-child(1) { animation-delay: 0ms; }
+  .card:nth-child(2) { animation-delay: 40ms; }
+  .card:nth-child(3) { animation-delay: 80ms; }
+  @keyframes fadeThrough {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .card h2 {
+    font-size: 13px;
+    font-weight: 500;
+    margin: 0 0 10px;
+    color: var(--md-on-surface-variant);
+  }
+  .card .value {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -.2px;
+  }
+  .card .hint {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--md-on-surface-variant);
+  }
+
+  .primary-card {
+    background: var(--md-primary-container);
+    color: var(--md-on-primary-container);
+  }
+  .primary-card h2, .primary-card .hint { color: var(--md-on-primary-container); opacity: .85; }
+
+  .bar {
+    height: 4px;
+    border-radius: 4px;
+    background: var(--md-outline-variant);
+    overflow: hidden;
+    margin-top: 18px;
+  }
+  .bar > i {
+    display: block;
+    height: 100%;
+    width: 40%;
+    border-radius: 4px;
+    background: var(--md-primary);
+    animation: indeterminate 1.8s var(--md-easing-standard) infinite;
+  }
+  @keyframes indeterminate {
+    0%   { transform: translateX(-100%); }
+    100% { transform: translateX(280%); }
+  }
+
+  .fab {
+    position: fixed;
+    right: 28px;
+    bottom: 28px;
+    width: 60px;
+    height: 60px;
+    border: 0;
+    border-radius: 18px;
+    background: var(--md-primary);
+    color: var(--md-on-primary);
+    font-size: 24px;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0,0,0,.18);
+    transition: transform var(--md-duration-medium2) var(--md-easing-emphasized),
+                border-radius var(--md-duration-medium2) var(--md-easing-emphasized);
+  }
+  .fab:active { transform: scale(.94); }
+
+  .sheet {
+    position: fixed;
+    right: 28px;
+    bottom: 28px;
+    width: min(360px, calc(100vw - 56px));
+    padding: 24px;
+    border-radius: 16px;
+    background: var(--md-surface-container);
+    box-shadow: 0 8px 30px rgba(0,0,0,.22);
+    transform-origin: bottom right;
+    transform: scale(.85) translateY(12px);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform var(--md-duration-long2) var(--md-easing-emphasized),
+                opacity var(--md-duration-medium2) var(--md-easing-standard);
+  }
+  .sheet.open {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .sheet h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+  .sheet p { margin: 0; font-size: 13px; color: var(--md-on-surface-variant); line-height: 1.6; }
+
+  footer {
+    margin-top: 40px;
+    font-size: 12px;
+    color: var(--md-on-surface-variant);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+    .card { opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+  <header class="top-bar">
+    <span class="brand">LuminClass Hub</span>
+    <span class="spacer"></span>
+    <span class="pill" id="status"><span class="dot"></span><span id="status-text">检查中…</span></span>
+  </header>
+
+  <main>
+    <h1>班级全天记录</h1>
+    <p class="sub">M0 骨架 · 服务端已启动 · 报告与素材页将在 M3 接入</p>
+
+    <section class="grid">
+      <div class="card primary-card">
+        <h2>今日</h2>
+        <div class="value">— 节课</div>
+        <div class="hint">等待客户端上传</div>
+        <div class="bar"><i></i></div>
+      </div>
+      <div class="card">
+        <h2>已接收</h2>
+        <div class="value">0</div>
+        <div class="hint">音频 / 截图 / 文本 / 报告</div>
+      </div>
+      <div class="card">
+        <h2>存储占用</h2>
+        <div class="value">0 MB</div>
+        <div class="hint">SQLite 元数据 + 文件系统素材</div>
+      </div>
+    </section>
+
+    <footer>LuminClass Hub 0.1.0 · Material Design 3 · 动效可在系统"减少动态效果"下关闭</footer>
+  </main>
+
+  <button class="fab" id="fab" aria-label="说明">i</button>
+  <div class="sheet" id="sheet">
+    <h3>关于这一版</h3>
+    <p>这里是 M0 的占位页：只验证服务启动、静态资源与 MD3 动效链路。下一步接入上传接口与报告页。</p>
+  </div>
+
+<script>
+  const statusText = document.getElementById('status-text');
+  fetch('/health')
+    .then(r => r.json())
+    .then(d => { statusText.textContent = d.ok ? ('服务正常 · ' + d.version) : '异常'; })
+    .catch(() => { statusText.textContent = '未连上服务'; });
+
+  const fab = document.getElementById('fab');
+  const sheet = document.getElementById('sheet');
+  fab.addEventListener('click', () => sheet.classList.toggle('open'));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') sheet.classList.remove('open'); });
+</script>
+</body>
+</html>
