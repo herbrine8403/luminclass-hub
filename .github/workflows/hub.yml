@@ -31,8 +31,13 @@ jobs:
       - name: Build
         run: gradle build --no-daemon --stacktrace
 
+      - name: Report artifacts
+        run: ls -lh build/libs/
+
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: luminclass-hub
           path: build/libs/*.jar
+          retention-days: 7
           if-no-files-found: warn
