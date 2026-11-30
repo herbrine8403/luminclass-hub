@@ -17,3 +17,6 @@ uploads/
 *.db-journal
 .env
 secrets/
+
+# Kotlin 编译会话缓存
+.kotlin/
