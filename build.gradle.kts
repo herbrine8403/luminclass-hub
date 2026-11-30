@@ -31,3 +31,13 @@ dependencies {
 application {
     mainClass.set("com.luminclass.hub.ApplicationKt")
 }
+
+// 发布用的可执行 jar：把运行期依赖一并打进去，用户 `java -jar` 即可启动
+tasks.jar {
+    manifest {
+        attributes["Main-Class"] = "com.luminclass.hub.ApplicationKt"
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(configurations.runtimeClasspath.get().map { if (it.isDirectory) it else zipTree(it) })
+    exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
+}
