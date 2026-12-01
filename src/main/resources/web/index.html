@@ -16,11 +16,14 @@
     --md-on-tertiary-container: #261A00;
     --md-surface: #FBFCFE;
     --md-surface-container: #F1F4F8;
+    --md-surface-container-high: #E8EDF3;
     --md-on-surface: #191C1E;
     --md-on-surface-variant: #42484D;
+    --md-outline: #737A80;
     --md-outline-variant: #C3CBD2;
+    --md-error-container: #FADAD7;
+    --md-on-error-container: #410E0B;
 
-    /* M3 motion tokens */
     --md-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
     --md-easing-standard: cubic-bezier(0.2, 0, 0, 1);
     --md-duration-short2: 100ms;
@@ -45,27 +48,20 @@
     height: 64px;
     padding: 0 24px;
     background: var(--md-surface-container);
+    position: sticky;
+    top: 0;
+    z-index: 10;
   }
-  .brand {
-    font-weight: 600;
-    font-size: 18px;
-    letter-spacing: .2px;
-  }
+  .brand { font-weight: 600; font-size: 18px; letter-spacing: .2px; }
   .spacer { flex: 1; }
   .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 14px;
-    border-radius: 50px;
-    font-size: 13px;
-    background: var(--md-primary-container);
-    color: var(--md-on-primary-container);
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 14px; border-radius: 50px; font-size: 13px;
+    background: var(--md-primary-container); color: var(--md-on-primary-container);
     transition: background var(--md-duration-medium2) var(--md-easing-standard);
   }
   .dot {
-    width: 8px; height: 8px; border-radius: 50%;
-    background: #2E7D32;
+    width: 8px; height: 8px; border-radius: 50%; background: #2E7D32;
     box-shadow: 0 0 0 0 rgba(46,125,50,.4);
     animation: pulse 2.4s var(--md-easing-standard) infinite;
   }
@@ -75,27 +71,27 @@
     100% { box-shadow: 0 0 0 0 rgba(46,125,50,0); }
   }
 
-  main {
-    max-width: 1040px;
-    margin: 0 auto;
-    padding: 32px 24px 96px;
-  }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 24px 96px; }
 
-  h1 {
-    font-size: 32px;
-    line-height: 40px;
-    font-weight: 600;
-    margin: 0 0 8px;
+  h1 { font-size: 32px; line-height: 40px; font-weight: 600; margin: 0 0 8px; }
+  .sub { color: var(--md-on-surface-variant); font-size: 14px; margin: 0 0 24px; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 24px; }
+  select, input[type=date], input[type=text] {
+    font: inherit; font-size: 14px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--md-outline-variant);
+    background: var(--md-surface-container);
+    color: var(--md-on-surface);
+    outline: none;
+    transition: border-color var(--md-duration-medium2) var(--md-easing-standard);
   }
-  .sub {
-    color: var(--md-on-surface-variant);
-    font-size: 14px;
-    margin: 0 0 28px;
-  }
+  select:focus, input:focus { border-color: var(--md-primary); }
 
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 16px;
   }
 
@@ -107,163 +103,323 @@
     transform: translateY(8px);
     animation: fadeThrough var(--md-duration-long2) var(--md-easing-emphasized) forwards;
   }
-  .card:nth-child(1) { animation-delay: 0ms; }
-  .card:nth-child(2) { animation-delay: 40ms; }
-  .card:nth-child(3) { animation-delay: 80ms; }
-  @keyframes fadeThrough {
-    to { opacity: 1; transform: translateY(0); }
-  }
+  @keyframes fadeThrough { to { opacity: 1; transform: translateY(0); } }
 
   .card h2 {
-    font-size: 13px;
-    font-weight: 500;
-    margin: 0 0 10px;
+    font-size: 13px; font-weight: 500; margin: 0 0 10px;
     color: var(--md-on-surface-variant);
   }
-  .card .value {
-    font-size: 26px;
-    font-weight: 600;
-    letter-spacing: -.2px;
-  }
-  .card .hint {
-    margin-top: 8px;
-    font-size: 12px;
-    color: var(--md-on-surface-variant);
-  }
+  .card .value { font-size: 26px; font-weight: 600; letter-spacing: -.2px; }
+  .card .hint { margin-top: 8px; font-size: 12px; color: var(--md-on-surface-variant); }
 
-  .primary-card {
-    background: var(--md-primary-container);
-    color: var(--md-on-primary-container);
-  }
+  .primary-card { background: var(--md-primary-container); color: var(--md-on-primary-container); }
   .primary-card h2, .primary-card .hint { color: var(--md-on-primary-container); opacity: .85; }
 
-  .bar {
-    height: 4px;
-    border-radius: 4px;
-    background: var(--md-outline-variant);
-    overflow: hidden;
-    margin-top: 18px;
+  .section-title {
+    display: flex; align-items: center; gap: 12px;
+    margin: 32px 0 12px;
+    font-size: 18px; font-weight: 600;
   }
-  .bar > i {
-    display: block;
-    height: 100%;
-    width: 40%;
-    border-radius: 4px;
-    background: var(--md-primary);
-    animation: indeterminate 1.8s var(--md-easing-standard) infinite;
-  }
-  @keyframes indeterminate {
-    0%   { transform: translateX(-100%); }
-    100% { transform: translateX(280%); }
-  }
+  .section-title .spacer { flex: 1; }
 
-  .fab {
-    position: fixed;
-    right: 28px;
-    bottom: 28px;
-    width: 60px;
-    height: 60px;
-    border: 0;
-    border-radius: 18px;
-    background: var(--md-primary);
-    color: var(--md-on-primary);
-    font-size: 24px;
+  .btn {
+    font: inherit; font-size: 14px; font-weight: 500;
+    padding: 10px 20px;
+    border: 0; border-radius: 50px;
+    background: var(--md-primary); color: var(--md-on-primary);
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(0,0,0,.18);
-    transition: transform var(--md-duration-medium2) var(--md-easing-emphasized),
-                border-radius var(--md-duration-medium2) var(--md-easing-emphasized);
-  }
-  .fab:active { transform: scale(.94); }
-
-  .sheet {
-    position: fixed;
-    right: 28px;
-    bottom: 28px;
-    width: min(360px, calc(100vw - 56px));
-    padding: 24px;
-    border-radius: 16px;
-    background: var(--md-surface-container);
-    box-shadow: 0 8px 30px rgba(0,0,0,.22);
-    transform-origin: bottom right;
-    transform: scale(.85) translateY(12px);
-    opacity: 0;
-    pointer-events: none;
-    transition: transform var(--md-duration-long2) var(--md-easing-emphasized),
+    transition: transform var(--md-duration-short2) var(--md-easing-standard),
+                box-shadow var(--md-duration-medium2) var(--md-easing-standard),
                 opacity var(--md-duration-medium2) var(--md-easing-standard);
   }
-  .sheet.open {
-    transform: scale(1) translateY(0);
-    opacity: 1;
-    pointer-events: auto;
-  }
-  .sheet h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
-  .sheet p { margin: 0; font-size: 13px; color: var(--md-on-surface-variant); line-height: 1.6; }
+  .btn:hover { box-shadow: 0 2px 10px rgba(31,92,139,.28); }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .5; cursor: default; box-shadow: none; }
+  .btn.tonal { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 
-  footer {
-    margin-top: 40px;
-    font-size: 12px;
-    color: var(--md-on-surface-variant);
+  .lesson {
+    display: flex; gap: 16px;
+    padding: 16px 20px;
+    border-radius: 14px;
+    background: var(--md-surface-container);
+    margin-bottom: 10px;
+    opacity: 0; transform: translateY(6px);
+    animation: fadeThrough var(--md-duration-medium2) var(--md-easing-emphasized) forwards;
   }
+  .lesson .idx {
+    width: 32px; flex: none; font-size: 13px; color: var(--md-outline);
+    font-variant-numeric: tabular-nums; padding-top: 2px;
+  }
+  .lesson .body { flex: 1; min-width: 0; }
+  .lesson .subject { font-size: 15px; font-weight: 600; }
+  .lesson .meta { font-size: 12px; color: var(--md-on-surface-variant); margin-top: 2px; }
+  .lesson .summary { font-size: 13px; line-height: 1.7; margin-top: 8px; color: var(--md-on-surface-variant); }
+  .tag {
+    flex: none; align-self: flex-start;
+    font-size: 12px; padding: 4px 12px; border-radius: 50px;
+    background: var(--md-secondary-container); color: var(--md-on-secondary-container);
+  }
+  .tag.warn { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); }
+  .tag.err { background: var(--md-error-container); color: var(--md-on-error-container); }
+
+  .panel {
+    background: var(--md-surface-container);
+    border-radius: 16px;
+    padding: 24px;
+    white-space: pre-wrap;
+    font-size: 14px;
+    line-height: 1.85;
+  }
+  .md-h { font-weight: 600; font-size: 15px; margin: 12px 0 4px; color: var(--md-primary); }
+  .md-li { padding-left: 18px; position: relative; }
+  .md-li::before { content: "•"; position: absolute; left: 4px; color: var(--md-outline); }
+
+  .empty {
+    padding: 40px; text-align: center; color: var(--md-on-surface-variant);
+    background: var(--md-surface-container); border-radius: 16px; font-size: 14px;
+  }
+
+  .ask-row { display: flex; gap: 12px; }
+  .ask-row input { flex: 1; }
+
+  footer { margin-top: 40px; font-size: 12px; color: var(--md-on-surface-variant); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 24px);
+    background: var(--md-on-surface); color: var(--md-surface);
+    padding: 12px 20px; border-radius: 12px; font-size: 13px;
+    opacity: 0; pointer-events: none;
+    transition: opacity var(--md-duration-medium2) var(--md-easing-standard),
+                transform var(--md-duration-long2) var(--md-easing-emphasized);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation: none !important;
-      transition: none !important;
-    }
-    .card { opacity: 1; transform: none; }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .card, .lesson { opacity: 1; transform: none; }
   }
 </style>
 </head>
 <body>
-  <header class="top-bar">
-    <span class="brand">LuminClass Hub</span>
+<header class="top-bar">
+  <span class="brand">LuminClass Hub</span>
+  <span class="spacer"></span>
+  <span class="pill" id="status"><span class="dot"></span><span id="status-text">检查中…</span></span>
+</header>
+
+<main>
+  <h1>班级全天记录</h1>
+  <p class="sub">每节课由教室机器本地转写，课后自动上传；终稿在这里生成。</p>
+
+  <div class="toolbar">
+    <select id="class-select" aria-label="班级"></select>
+    <input type="date" id="date-input" aria-label="日期" />
+    <button class="btn tonal" id="reload">刷新</button>
     <span class="spacer"></span>
-    <span class="pill" id="status"><span class="dot"></span><span id="status-text">检查中…</span></span>
-  </header>
-
-  <main>
-    <h1>班级全天记录</h1>
-    <p class="sub">M0 骨架 · 服务端已启动 · 报告与素材页将在 M3 接入</p>
-
-    <section class="grid">
-      <div class="card primary-card">
-        <h2>今日</h2>
-        <div class="value">— 节课</div>
-        <div class="hint">等待客户端上传</div>
-        <div class="bar"><i></i></div>
-      </div>
-      <div class="card">
-        <h2>已接收</h2>
-        <div class="value">0</div>
-        <div class="hint">音频 / 截图 / 文本 / 报告</div>
-      </div>
-      <div class="card">
-        <h2>存储占用</h2>
-        <div class="value">0 MB</div>
-        <div class="hint">SQLite 元数据 + 文件系统素材</div>
-      </div>
-    </section>
-
-    <footer>LuminClass Hub 0.1.0 · Material Design 3 · 动效可在系统"减少动态效果"下关闭</footer>
-  </main>
-
-  <button class="fab" id="fab" aria-label="说明">i</button>
-  <div class="sheet" id="sheet">
-    <h3>关于这一版</h3>
-    <p>这里是 M0 的占位页：只验证服务启动、静态资源与 MD3 动效链路。下一步接入上传接口与报告页。</p>
+    <button class="btn" id="make-digest">生成全天终稿</button>
   </div>
 
-<script>
-  const statusText = document.getElementById('status-text');
-  fetch('/health')
-    .then(r => r.json())
-    .then(d => { statusText.textContent = d.ok ? ('服务正常 · ' + d.version) : '异常'; })
-    .catch(() => { statusText.textContent = '未连上服务'; });
+  <section class="grid" id="stats"></section>
 
-  const fab = document.getElementById('fab');
-  const sheet = document.getElementById('sheet');
-  fab.addEventListener('click', () => sheet.classList.toggle('open'));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') sheet.classList.remove('open'); });
+  <div class="section-title">终稿 <span class="spacer"></span><span class="hint" id="digest-meta"></span></div>
+  <div class="panel" id="digest">还没有生成终稿。</div>
+
+  <div class="section-title">课程明细</div>
+  <div id="lessons"></div>
+
+  <div class="section-title">提问</div>
+  <div class="ask-row">
+    <input type="text" id="ask-input" placeholder="例如：今天数学课讲了哪些易错点？" />
+    <button class="btn" id="ask-btn">发送</button>
+  </div>
+  <div class="panel" id="answer" style="margin-top:12px; display:none"></div>
+
+  <footer>LuminClass Hub 0.2.0 · Material Design 3 · 系统开启「减少动态效果」时动画自动关闭</footer>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const state = { classId: "", date: new Date().toISOString().slice(0, 10), classes: [] };
+
+const $ = (id) => document.getElementById(id);
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function apiKey() { return localStorage.getItem('luminclass-key') || ''; }
+
+async function api(path, options = {}) {
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+  if (apiKey()) headers['X-Api-Key'] = apiKey();
+  const resp = await fetch(path, Object.assign({}, options, { headers }));
+  return resp;
+}
+
+async function loadHealth() {
+  try {
+    const r = await fetch('/health');
+    const d = await r.json();
+    $('status-text').textContent = d.ok ? ('服务正常 · ' + d.version + (d.llm ? ' · 终稿模型已接' : ' · 未接模型')) : '异常';
+    if (!d.ok) document.querySelector('.dot').style.background = '#B3261E';
+  } catch (e) {
+    $('status-text').textContent = '未连上服务';
+    document.querySelector('.dot').style.background = '#B3261E';
+  }
+}
+
+async function loadClasses() {
+  try {
+    const r = await api('/api/classes');
+    const d = await r.json();
+    state.classes = d.classes || [];
+    const sel = $('class-select');
+    sel.innerHTML = '';
+    if (!state.classes.length) {
+      sel.innerHTML = '<option value="">暂无班级</option>';
+      return;
+    }
+    state.classes.forEach(c => {
+      const o = document.createElement('option');
+      o.value = c.classId;
+      o.textContent = `${c.className || c.classId}（${c.lessons} 节 / 最近 ${c.lastDate}）`;
+      sel.appendChild(o);
+    });
+    state.classId = state.classes[0].classId;
+    sel.value = state.classId;
+  } catch (e) { toast('读取班级失败：' + e.message); }
+}
+
+function hhmm(s) { return s && s.length >= 16 ? s.slice(11, 16) : (s || ''); }
+
+function renderStats(lessons) {
+  const summarized = lessons.filter(l => l.summary).length;
+  const minutes = Math.round(lessons.reduce((a, l) => a + (l.speechMs || 0), 0) / 60000);
+  const shots = lessons.reduce((a, l) => a + (l.shots ? l.shots.length : 0), 0);
+  const cards = [
+    { cls: 'primary-card', label: '今日课数', value: lessons.length + ' 节', hint: state.date },
+    { cls: '', label: '已总结', value: summarized + ' 节', hint: '单课 AI 摘要' },
+    { cls: '', label: '语音时长', value: minutes + ' 分', hint: '已转写部分' },
+    { cls: '', label: '截图', value: shots + ' 张', hint: 'dHash 去重后' }
+  ];
+  $('stats').innerHTML = cards.map((c, i) =>
+    `<div class="card ${c.cls}" style="animation-delay:${i * 40}ms">
+       <h2>${c.label}</h2><div class="value">${c.value}</div><div class="hint">${c.hint}</div>
+     </div>`).join('');
+}
+
+function renderLessons(lessons) {
+  if (!lessons.length) {
+    $('lessons').innerHTML = '<div class="empty">这一天还没有收到课程记录。教室端会在下课后自动上传。</div>';
+    return;
+  }
+  $('lessons').innerHTML = lessons.map((l, i) => {
+    const tag = l.state === 'SYNCED' ? '已同步' : (l.state === 'RECORDING' ? '录制中' : (l.summary ? '已总结' : '已转写'));
+    const tagCls = l.state === 'INTERRUPTED' ? 'tag err' : (l.summary ? 'tag' : 'tag warn');
+    const text = l.summary || (l.segments && l.segments.length
+      ? l.segments.slice(0, 3).map(s => s.text).join('')
+      : '没有识别到语音。');
+    return `<div class="lesson" style="animation-delay:${Math.min(i, 12) * 30}ms">
+      <div class="idx">${String(l.index).padStart(2, '0')}</div>
+      <div class="body">
+        <div class="subject">${escapeHtml(l.subject || '未命名')}</div>
+        <div class="meta">${hhmm(l.startAt)} – ${hhmm(l.endAt) || '进行中'} · ${(l.segments || []).length} 句 · ${Math.round((l.speechMs || 0) / 60000)} 分语音</div>
+        <div class="summary">${escapeHtml(text)}</div>
+      </div>
+      <div class="${tagCls}">${tag}</div>
+    </div>`;
+  }).join('');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function renderDigest(d) {
+  if (!d || !d.text) {
+    $('digest').textContent = '还没有生成终稿。点右上角「生成全天终稿」。';
+    $('digest-meta').textContent = '';
+    return;
+  }
+  $('digest-meta').textContent = `${d.model} · ${new Date(d.createdAt).toLocaleString('zh-CN')}`;
+  const html = d.text.split('\n').map(line => {
+    if (line.startsWith('## ')) return `<div class="md-h">${escapeHtml(line.slice(3))}</div>`;
+    if (line.startsWith('- ') || line.startsWith('• ')) return `<div class="md-li">${escapeHtml(line.slice(2))}</div>`;
+    return `<div>${escapeHtml(line)}</div>`;
+  }).join('');
+  $('digest').innerHTML = html;
+}
+
+async function loadDay() {
+  if (!state.classId) { renderLessons([]); renderStats([]); return; }
+  const q = `?classId=${encodeURIComponent(state.classId)}&date=${state.date}`;
+  const [sessions, digest] = await Promise.all([
+    api('/api/sessions' + q).then(r => r.json()).catch(() => ({ lessons: [] })),
+    api('/api/summary/final' + q).then(r => r.ok ? r.json() : null).catch(() => null)
+  ]);
+  const lessons = sessions.lessons || [];
+  renderStats(lessons);
+  renderLessons(lessons);
+  renderDigest(digest);
+}
+
+async function makeDigest() {
+  if (!state.classId) return toast('先选一个班级');
+  const btn = $('make-digest');
+  btn.disabled = true;
+  btn.textContent = '生成中…';
+  try {
+    const r = await api('/api/summary/final', {
+      method: 'POST',
+      body: JSON.stringify({ classId: state.classId, date: state.date })
+    });
+    const d = await r.json();
+    if (d.text) { renderDigest(d); toast('终稿已生成'); }
+    else toast(d.message || '生成失败');
+  } catch (e) {
+    toast('生成失败：' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '生成全天终稿';
+  }
+}
+
+async function ask() {
+  const q = $('ask-input').value.trim();
+  if (!q) return;
+  const box = $('answer');
+  box.style.display = 'block';
+  box.textContent = '思考中…';
+  try {
+    const r = await api('/api/ask', {
+      method: 'POST',
+      body: JSON.stringify({ question: q, classId: state.classId, date: state.date })
+    });
+    const d = await r.json();
+    box.textContent = d.ok ? d.answer : ('未能回答：' + (d.error || '未知错误'));
+  } catch (e) {
+    box.textContent = '请求失败：' + e.message;
+  }
+}
+
+$('class-select').addEventListener('change', e => { state.classId = e.target.value; loadDay(); });
+$('date-input').addEventListener('change', e => { state.date = e.target.value; loadDay(); });
+$('reload').addEventListener('click', loadDay);
+$('make-digest').addEventListener('click', makeDigest);
+$('ask-btn').addEventListener('click', ask);
+$('ask-input').addEventListener('keydown', e => { if (e.key === 'Enter') ask(); });
+
+(async function init() {
+  $('date-input').value = state.date;
+  loadHealth();
+  await loadClasses();
+  await loadDay();
+})();
 </script>
 </body>
 </html>

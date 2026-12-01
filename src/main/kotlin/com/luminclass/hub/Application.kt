@@ -10,15 +10,8 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
-import kotlinx.serialization.Serializable
-
-@Serializable
-data class HealthResponse(
-    val ok: Boolean,
-    val service: String,
-    val version: String,
-    val time: String
-)
+import kotlinx.serialization.json.Json
+import java.time.Instant
 
 fun main() {
     val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
@@ -28,8 +21,10 @@ fun main() {
 
 fun Application.module() {
     install(ContentNegotiation) {
-        json()
+        json(Json { ignoreUnknownKeys = true; encodeDefaults = true })
     }
+
+    apiRoutes()
 
     routing {
         get("/health") {
@@ -37,8 +32,10 @@ fun Application.module() {
                 HealthResponse(
                     ok = true,
                     service = "luminclass-hub",
-                    version = "0.1.0",
-                    time = java.time.Instant.now().toString()
+                    version = "0.2.0",
+                    time = Instant.now().toString(),
+                    lessons = Store.lessonCount(),
+                    llm = Llm.available()
                 )
             )
         }
