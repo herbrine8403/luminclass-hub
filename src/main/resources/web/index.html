@@ -52,13 +52,14 @@
     top: 0;
     z-index: 10;
   }
-  .brand { font-weight: 600; font-size: 18px; letter-spacing: .2px; }
+  .brand { font-weight: 600; font-size: 18px; letter-spacing: .2px; white-space: nowrap; }
   .spacer { flex: 1; }
   .pill {
     display: inline-flex; align-items: center; gap: 8px;
     padding: 6px 14px; border-radius: 50px; font-size: 13px;
     background: var(--md-primary-container); color: var(--md-on-primary-container);
     transition: background var(--md-duration-medium2) var(--md-easing-standard);
+    white-space: nowrap; flex: none;
   }
   .dot {
     width: 8px; height: 8px; border-radius: 50%; background: #2E7D32;
@@ -77,7 +78,7 @@
   .sub { color: var(--md-on-surface-variant); font-size: 14px; margin: 0 0 24px; }
 
   .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 24px; }
-  select, input[type=date], input[type=text] {
+  select, input[type=date], input[type=text], input[type=password] {
     font: inherit; font-size: 14px;
     padding: 10px 14px;
     border-radius: 12px;
@@ -136,6 +137,29 @@
   .btn:active { transform: scale(.97); }
   .btn:disabled { opacity: .5; cursor: default; box-shadow: none; }
   .btn.tonal { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+  .btn.small { padding: 8px 16px; font-size: 13px; flex: none; white-space: nowrap; }
+
+  /* 顶栏的密钥入口 */
+  .key-wrap { position: relative; }
+  .key-panel {
+    position: absolute; right: 0; top: 52px;
+    width: 340px; max-width: calc(100vw - 40px);
+    background: var(--md-surface);
+    border: 1px solid var(--md-outline-variant);
+    border-radius: 16px;
+    padding: 18px;
+    box-shadow: 0 10px 32px rgba(0,0,0,.16);
+    display: none;
+    z-index: 20;
+  }
+  .key-panel.show { display: block; }
+  .key-panel p { margin: 0 0 12px; font-size: 12px; line-height: 1.7; color: var(--md-on-surface-variant); }
+  .key-panel code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+    background: var(--md-surface-container-high); padding: 1px 5px; border-radius: 4px;
+  }
+  .key-panel input { width: 100%; }
+  .key-actions { display: flex; gap: 8px; margin-top: 12px; }
 
   .lesson {
     display: flex; gap: 16px;
@@ -198,6 +222,19 @@
     *, *::before, *::after { animation: none !important; transition: none !important; }
     .card, .lesson { opacity: 1; transform: none; }
   }
+
+  /* 手机竖屏：顶栏三样东西挤在一行，给状态和按钮让位 */
+  @media (max-width: 560px) {
+    .top-bar { padding: 0 14px; gap: 8px; height: 60px; }
+    .brand { font-size: 15px; }
+    .pill { font-size: 12px; padding: 5px 11px; }
+    .key-panel { top: 46px; }
+    main { padding: 24px 16px 88px; }
+    h1 { font-size: 26px; line-height: 34px; }
+  }
+  @media (max-width: 400px) {
+    .brand { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -205,6 +242,17 @@
   <span class="brand">LuminClass Hub</span>
   <span class="spacer"></span>
   <span class="pill" id="status"><span class="dot"></span><span id="status-text">检查中…</span></span>
+  <div class="key-wrap">
+    <button class="btn tonal small" id="key-btn" aria-haspopup="true">密钥</button>
+    <div class="key-panel" id="key-panel" role="dialog" aria-label="访问密钥">
+      <p>服务端设了 <code>LUMINCLASS_API_KEY</code> 时必须填写。密钥只存在这台浏览器的 localStorage，不会上传。</p>
+      <input type="password" id="key-input" placeholder="API Key" autocomplete="off" spellcheck="false" />
+      <div class="key-actions">
+        <button class="btn small" id="key-save">保存并加载</button>
+        <button class="btn tonal small" id="key-clear">清除</button>
+      </div>
+    </div>
+  </div>
 </header>
 
 <main>
@@ -234,15 +282,22 @@
   </div>
   <div class="panel" id="answer" style="margin-top:12px; display:none"></div>
 
-  <footer>LuminClass Hub 0.2.0 · Material Design 3 · 系统开启「减少动态效果」时动画自动关闭</footer>
+  <footer>LuminClass Hub 0.2.1 · Material Design 3 · 系统开启「减少动态效果」时动画自动关闭</footer>
 </main>
 
 <div class="toast" id="toast"></div>
 
 <script>
-const state = { classId: "", date: new Date().toISOString().slice(0, 10), classes: [] };
-
 const $ = (id) => document.getElementById(id);
+
+/** 本地日期（yyyy-MM-dd）。toISOString() 是 UTC，国内早上 8 点前会算成昨天。 */
+function todayLocal() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+const state = { classId: "", date: todayLocal(), classes: [] };
 
 function toast(msg) {
   const t = $('toast');
@@ -252,12 +307,46 @@ function toast(msg) {
   t._timer = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
+/* ---------- 密钥 ---------- */
+
 function apiKey() { return localStorage.getItem('luminclass-key') || ''; }
+
+let keyPrompted = false;
+
+function showKeyPanel(focus) {
+  $('key-panel').classList.add('show');
+  if (focus) setTimeout(() => $('key-input').focus(), 60);
+}
+function hideKeyPanel() { $('key-panel').classList.remove('show'); }
+
+function setStatus(text, bad) {
+  $('status-text').textContent = text;
+  const dot = document.querySelector('.dot');
+  if (dot) dot.style.background = bad ? '#B3261E' : '#2E7D32';
+}
+
+/** 401 的唯一出口：改状态、展开面板、提示一次。 */
+function needKey() {
+  setStatus('需要访问密钥', true);
+  if (!keyPrompted) {
+    keyPrompted = true;
+    showKeyPanel(true);
+    toast('这个服务端需要 API Key');
+  }
+}
+
+/* ---------- 请求 ---------- */
 
 async function api(path, options = {}) {
   const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
   if (apiKey()) headers['X-Api-Key'] = apiKey();
   const resp = await fetch(path, Object.assign({}, options, { headers }));
+  if (resp.status === 401) {
+    needKey();
+    const err = new Error('401');
+    err.needKey = true;
+    throw err;
+  }
   return resp;
 }
 
@@ -265,34 +354,54 @@ async function loadHealth() {
   try {
     const r = await fetch('/health');
     const d = await r.json();
-    $('status-text').textContent = d.ok ? ('服务正常 · ' + d.version + (d.llm ? ' · 终稿模型已接' : ' · 未接模型')) : '异常';
-    if (!d.ok) document.querySelector('.dot').style.background = '#B3261E';
+    if (d.ok) {
+      setStatus('服务正常 · ' + d.version + (d.llm ? ' · 终稿模型已接' : ' · 未接模型'), false);
+    } else {
+      setStatus('异常', true);
+    }
   } catch (e) {
-    $('status-text').textContent = '未连上服务';
-    document.querySelector('.dot').style.background = '#B3261E';
+    setStatus('未连上服务', true);
   }
 }
 
+/* ---------- 数据 ---------- */
+
 async function loadClasses() {
+  const sel = $('class-select');
   try {
     const r = await api('/api/classes');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
     const d = await r.json();
     state.classes = d.classes || [];
-    const sel = $('class-select');
-    sel.innerHTML = '';
-    if (!state.classes.length) {
-      sel.innerHTML = '<option value="">暂无班级</option>';
-      return;
-    }
-    state.classes.forEach(c => {
-      const o = document.createElement('option');
-      o.value = c.classId;
-      o.textContent = `${c.className || c.classId}（${c.lessons} 节 / 最近 ${c.lastDate}）`;
-      sel.appendChild(o);
-    });
-    state.classId = state.classes[0].classId;
-    sel.value = state.classId;
-  } catch (e) { toast('读取班级失败：' + e.message); }
+  } catch (e) {
+    state.classes = [];
+    state.classId = '';
+    sel.innerHTML = `<option value="">${e.needKey ? '需要密钥' : '读取失败'}</option>`;
+    if (!e.needKey) toast('读取班级失败：' + e.message);
+    return;
+  }
+
+  sel.innerHTML = '';
+
+  // 「全部」必须是一个真实可选项：单班时它和唯一班级等价，
+  // 多班时老师想一眼看全天。没有它，classes 为空时下拉就永远停在空值。
+  const all = document.createElement('option');
+  all.value = '';
+  all.textContent = state.classes.length
+    ? `全部班级（${state.classes.length}）`
+    : '全部班级';
+  sel.appendChild(all);
+
+  state.classes.forEach(c => {
+    const o = document.createElement('option');
+    o.value = c.classId;
+    o.textContent = `${c.className || c.classId}（${c.lessons} 节 / 最近 ${c.lastDate}）`;
+    sel.appendChild(o);
+  });
+
+  // 默认选中第一个真实班级；一个都没有就停在「全部」，但仍然会发请求
+  state.classId = state.classes.length ? state.classes[0].classId : '';
+  sel.value = state.classId;
 }
 
 function hhmm(s) { return s && s.length >= 16 ? s.slice(11, 16) : (s || ''); }
@@ -336,6 +445,13 @@ function renderLessons(lessons) {
   }).join('');
 }
 
+function renderEmptyNotice(msg) {
+  $('stats').innerHTML = '';
+  $('lessons').innerHTML = `<div class="empty">${msg}</div>`;
+  $('digest').textContent = '—';
+  $('digest-meta').textContent = '';
+}
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -356,20 +472,40 @@ function renderDigest(d) {
 }
 
 async function loadDay() {
-  if (!state.classId) { renderLessons([]); renderStats([]); return; }
-  const q = `?classId=${encodeURIComponent(state.classId)}&date=${state.date}`;
-  const [sessions, digest] = await Promise.all([
-    api('/api/sessions' + q).then(r => r.json()).catch(() => ({ lessons: [] })),
-    api('/api/summary/final' + q).then(r => r.ok ? r.json() : null).catch(() => null)
-  ]);
-  const lessons = sessions.lessons || [];
-  renderStats(lessons);
-  renderLessons(lessons);
-  renderDigest(digest);
+  // 关键修复：没有选中班级时不再直接 return。
+  // 服务端 /api/sessions 的 classId 本来就是可选的，不传即返回当天全部。
+  const qs = new URLSearchParams({ date: state.date });
+  if (state.classId) qs.set('classId', state.classId);
+  const q = '?' + qs.toString();
+
+  try {
+    const [sr, dr] = await Promise.all([
+      api('/api/sessions' + q),
+      api('/api/summary/final' + q)
+    ]);
+    const sessions = await sr.json();
+    const digest = dr.ok ? await dr.json() : null;
+    const lessons = sessions.lessons || [];
+    renderStats(lessons);
+    renderLessons(lessons);
+    renderDigest(digest);
+  } catch (e) {
+    if (e.needKey) {
+      renderEmptyNotice('需要访问密钥。点右上角「密钥」填入 API Key，保存后会自动重新加载。');
+    } else {
+      renderEmptyNotice('读取失败：' + escapeHtml(e.message));
+    }
+  }
+}
+
+async function refreshAll() {
+  await loadHealth();
+  await loadClasses();
+  await loadDay();
 }
 
 async function makeDigest() {
-  if (!state.classId) return toast('先选一个班级');
+  if (!state.classId) return toast('先选一个具体班级（「全部」不能生成终稿）');
   const btn = $('make-digest');
   btn.disabled = true;
   btn.textContent = '生成中…';
@@ -382,7 +518,7 @@ async function makeDigest() {
     if (d.text) { renderDigest(d); toast('终稿已生成'); }
     else toast(d.message || '生成失败');
   } catch (e) {
-    toast('生成失败：' + e.message);
+    if (!e.needKey) toast('生成失败：' + e.message);
   } finally {
     btn.disabled = false;
     btn.textContent = '生成全天终稿';
@@ -403,22 +539,58 @@ async function ask() {
     const d = await r.json();
     box.textContent = d.ok ? d.answer : ('未能回答：' + (d.error || '未知错误'));
   } catch (e) {
-    box.textContent = '请求失败：' + e.message;
+    box.textContent = e.needKey ? '需要访问密钥后才能提问。' : ('请求失败：' + e.message);
   }
 }
 
+/* ---------- 事件 ---------- */
+
 $('class-select').addEventListener('change', e => { state.classId = e.target.value; loadDay(); });
 $('date-input').addEventListener('change', e => { state.date = e.target.value; loadDay(); });
-$('reload').addEventListener('click', loadDay);
+$('reload').addEventListener('click', refreshAll);
 $('make-digest').addEventListener('click', makeDigest);
 $('ask-btn').addEventListener('click', ask);
 $('ask-input').addEventListener('keydown', e => { if (e.key === 'Enter') ask(); });
 
+$('key-btn').addEventListener('click', e => {
+  e.stopPropagation();
+  if ($('key-panel').classList.contains('show')) {
+    hideKeyPanel();
+  } else {
+    $('key-input').value = apiKey();
+    showKeyPanel(true);
+  }
+});
+
+function applyKey(v) {
+  if (v) localStorage.setItem('luminclass-key', v);
+  else localStorage.removeItem('luminclass-key');
+  keyPrompted = false;
+  hideKeyPanel();
+  toast(v ? '密钥已保存' : '已清除密钥');
+  setStatus('检查中…', false);
+  refreshAll();
+}
+
+$('key-save').addEventListener('click', () => applyKey($('key-input').value.trim()));
+$('key-clear').addEventListener('click', () => { $('key-input').value = ''; applyKey(''); });
+$('key-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') applyKey($('key-input').value.trim());
+});
+
+document.addEventListener('click', e => {
+  const panel = $('key-panel');
+  if (!panel.classList.contains('show')) return;
+  if (panel.contains(e.target) || $('key-btn').contains(e.target)) return;
+  hideKeyPanel();
+});
+
+/* ---------- 启动 ---------- */
+
 (async function init() {
   $('date-input').value = state.date;
-  loadHealth();
-  await loadClasses();
-  await loadDay();
+  $('key-input').value = apiKey();
+  await refreshAll();
 })();
 </script>
 </body>

@@ -59,10 +59,38 @@ jobs:
             ## LuminClass Hub 服务端 ${{ github.ref_name }}
 
             **下载**
-            - `luminclass-hub-*.jar`：可执行 jar，`java -jar luminclass-hub-*.jar` 启动（JDK 21+）
+            - `luminclass-hub-*.jar`：可执行 jar，`java -jar luminclass-hub-*.jar` 启动（JDK 17+，推荐 21）
 
-            启动后访问 `http://<host>:8080/` 即为 MD3 风格网页端。
+            **启动**
 
-            **状态**：M1 阶段里程碑，`/health` 与 MD3 页面已就绪；班级汇总、DeepSeek 终稿摘要等接口待接入。
+            ```bash
+            PORT=8787 \
+            LUMINCLASS_API_KEY=你的密钥 \
+            LUMINCLASS_DATA=/绝对路径/data \
+            java -Xmx384m -Duser.timezone=Asia/Shanghai -jar luminclass-hub-*.jar
+            ```
+
+            启动后访问 `http://<host>:8787/` 即为 MD3 风格网页端。
+
+            **环境变量**
+
+            | 变量 | 默认 | 说明 |
+            |---|---|---|
+            | `PORT` | `8080` | 监听端口 |
+            | `LUMINCLASS_API_KEY` | 空 | 空 = 不鉴权；生产必须设 |
+            | `LUMINCLASS_DATA` | `./data` | 数据目录 |
+            | `DEEPSEEK_API_KEY` | 空 | 可选，终稿与问答用；不配则本地拼接摘要 |
+
+            **接口**：`GET /health`、`POST /api/sessions`（幂等）、`GET /api/sessions`、`GET /api/classes`、`GET|POST /api/summary/final`、`POST /api/ask`。
+
+            **本版修复（0.2.1）**
+
+            网页端上两条记录明明已经收到，页面却一直显示「暂无班级 / 0 节」。两个前端缺陷叠在一起：
+
+            - 页面从 `localStorage['luminclass-key']` 读密钥，但**界面上没有输入入口**，设了 `LUMINCLASS_API_KEY` 的部署永远 401；
+            - 班级列表为空时下拉只有一个空值选项，`state.classId` 恒为空，`loadDay()` 第一行直接 `return`，连请求都不发；
+            - 顺带修了日期初始化用 `toISOString()`（UTC）的问题，国内早上 8 点前打开会显示昨天。
+
+            现在顶栏有「密钥」入口，401 时自动展开并给出原因；没有班级时也照常请求当天全部记录（服务端 `classId` 本就是可选参数），下拉新增「全部班级」。
           files: |
             build/libs/*.jar
