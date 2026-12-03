@@ -32,10 +32,11 @@ fun Application.module() {
                 HealthResponse(
                     ok = true,
                     service = "luminclass-hub",
-                    version = "0.2.1",
+                    version = "0.2.2",
                     time = Instant.now().toString(),
                     lessons = Store.lessonCount(),
-                    llm = Llm.available()
+                    llm = Llm.available(),
+                    model = Llm.modelName()
                 )
             )
         }

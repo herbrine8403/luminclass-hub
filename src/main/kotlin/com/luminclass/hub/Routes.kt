@@ -59,6 +59,12 @@ fun Application.apiRoutes() {
             }
 
             get("/summary/final") {
+                // 之前这里漏了鉴权：只要知道域名，不带 Key 也能读到当天终稿。
+                // 终稿里有班级原话摘要，属于最不该裸奔的那一类。
+                if (!authorized(call, apiKey)) {
+                    call.respond(HttpStatusCode.Unauthorized, OkResponse(false, message = "密钥错误"))
+                    return@get
+                }
                 val classId = call.request.queryParameters["classId"] ?: "class-7-3"
                 val date = call.request.queryParameters["date"] ?: LocalDate.now().toString()
                 val digest = Store.loadDigest(classId, date)
@@ -98,7 +104,7 @@ fun Application.apiRoutes() {
                     return@post
                 }
                 if (!Llm.available()) {
-                    call.respond(AskResponse(false, error = "服务端未配置 DEEPSEEK_API_KEY"))
+                    call.respond(AskResponse(false, error = "还没配 DeepSeek：点右上角「设置」填 Key 即可，不用重启"))
                     return@post
                 }
                 val context = Store.loadDigest(req.classId, req.date)?.text
@@ -125,8 +131,75 @@ fun Application.apiRoutes() {
                     )
                 )
             }
+
+            // ------------------------------------------------------------ 设置
+            //
+            // 放在 /api 下、走同一套 X-Api-Key：这是能读出 Key 尾巴、能改模型额度的地方，
+            // 不能比数据本身更宽松。
+
+            get("/settings") {
+                if (!authorized(call, apiKey)) {
+                    call.respond(HttpStatusCode.Unauthorized, SettingsView(ok = false))
+                    return@get
+                }
+                call.respond(currentView())
+            }
+
+            post("/settings") {
+                if (!authorized(call, apiKey)) {
+                    call.respond(HttpStatusCode.Unauthorized, SettingsView(ok = false))
+                    return@post
+                }
+                val patch = runCatching { call.receive<SettingsPatch>() }.getOrElse {
+                    call.respond(HttpStatusCode.BadRequest, SettingsView(ok = false, file = "参数错误：${it.message}"))
+                    return@post
+                }
+                val saved = runCatching {
+                    Settings.patch(
+                        apiKey = patch.deepseekApiKey,
+                        baseUrl = patch.deepseekBaseUrl,
+                        model = patch.deepseekModel,
+                        finalDailyLimit = patch.finalDailyLimit,
+                        askDailyLimit = patch.askDailyLimit
+                    )
+                }.getOrElse {
+                    call.respond(
+                        HttpStatusCode.InternalServerError,
+                        SettingsView(ok = false, file = "写入失败：${it.message}")
+                    )
+                    return@post
+                }
+                call.respond(currentView().copy(
+                    deepseekKeyHint = maskKey(saved.deepseekApiKey),
+                    deepseekKeySet = saved.deepseekApiKey.isNotBlank()
+                ))
+            }
+
+            post("/settings/test") {
+                if (!authorized(call, apiKey)) {
+                    call.respond(HttpStatusCode.Unauthorized, ProbeResult(false, message = "密钥错误"))
+                    return@post
+                }
+                call.respond(Llm.probe())
+            }
         }
     }
+}
+
+private fun currentView(): SettingsView {
+    val c = Settings.get()
+    return SettingsView(
+        deepseekKeySet = c.deepseekApiKey.isNotBlank(),
+        deepseekKeyHint = maskKey(c.deepseekApiKey),
+        deepseekBaseUrl = c.deepseekBaseUrl,
+        deepseekModel = c.deepseekModel,
+        finalDailyLimit = c.finalDailyLimit,
+        askDailyLimit = c.askDailyLimit,
+        modelName = Llm.modelName(),
+        finalUsed = Llm.usedToday("final"),
+        askUsed = Llm.usedToday("ask"),
+        file = Settings.file.absolutePath
+    )
 }
 
 private fun authorized(call: ApplicationCall, apiKey: String): Boolean {
@@ -158,13 +231,26 @@ private fun buildDigest(classId: String, date: String, lessons: List<LessonRecor
         只依据材料，不要编造；某科内容太少就略过。
     """.trimIndent()
 
-    val text = if (Llm.available()) {
-        runCatching { Llm.chat(prompt, "班级：$className\n日期：$date\n\n$material", maxTokens = 1600) }
-            .getOrElse {
-                "（终稿调用失败：${it.message}，以下为各科摘要拼接）\n\n$material"
-            }
+    val limit = Settings.get().finalDailyLimit
+    // 只有真的调用了模型才把模型名记进终稿：降级成本地拼接却写着 deepseek-chat，
+    // 事后没人看得出这份终稿到底是不是模型写的
+    var usedModel = "local"
+    val text = if (!Llm.available()) {
+        "（还没配 DeepSeek，点右上角「设置」填 Key 后重新生成即可；以下是各科摘要拼接）\n\n$material"
+    } else if (limit <= 0) {
+        // 上限填 0 是有意的「关掉模型」：明说一句，比抛个「已达上限 0 次」好懂
+        "（设置里把终稿模型关掉了，以下是各科摘要拼接）\n\n$material"
     } else {
-        "（服务端未配置 DEEPSEEK_API_KEY，以下为各科摘要拼接）\n\n$material"
+        runCatching { Llm.chat(prompt, "班级：$className\n日期：$date\n\n$material", maxTokens = 1600) }
+            .fold(
+                onSuccess = {
+                    usedModel = Llm.modelName()
+                    it
+                },
+                onFailure = {
+                    "（终稿调用失败：${it.message}，以下为各科摘要拼接）\n\n$material"
+                }
+            )
     }
 
     return DailyDigest(
@@ -172,7 +258,7 @@ private fun buildDigest(classId: String, date: String, lessons: List<LessonRecor
         className = className,
         date = date,
         text = text,
-        model = Llm.modelName(),
+        model = usedModel,
         createdAt = Instant.now().toString()
     )
 }

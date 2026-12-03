@@ -78,7 +78,7 @@
   .sub { color: var(--md-on-surface-variant); font-size: 14px; margin: 0 0 24px; }
 
   .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 24px; }
-  select, input[type=date], input[type=text], input[type=password] {
+  select, input[type=date], input[type=text], input[type=password], input[type=number] {
     font: inherit; font-size: 14px;
     padding: 10px 14px;
     border-radius: 12px;
@@ -161,6 +161,53 @@
   .key-panel input { width: 100%; }
   .key-actions { display: flex; gap: 8px; margin-top: 12px; }
 
+  /* 设置抽屉：手机上满屏，桌面上右侧一块。
+     PRoot 里跑的服务多数时候是用手机浏览器改配置的，所以满屏形态是主线，不是补充。 */
+  .scrim {
+    position: fixed; inset: 0; background: rgba(0,0,0,.32);
+    opacity: 0; pointer-events: none;
+    transition: opacity var(--md-duration-medium2) var(--md-easing-standard);
+    z-index: 30;
+  }
+  .scrim.show { opacity: 1; pointer-events: auto; }
+
+  .sheet {
+    position: fixed; top: 0; right: 0; bottom: 0;
+    width: 440px; max-width: 100vw;
+    background: var(--md-surface);
+    box-shadow: -8px 0 32px rgba(0,0,0,.18);
+    transform: translateX(100%);
+    transition: transform var(--md-duration-long2) var(--md-easing-emphasized);
+    z-index: 31;
+    display: flex; flex-direction: column;
+  }
+  .sheet.show { transform: translateX(0); }
+  .sheet-head {
+    display: flex; align-items: center; gap: 12px;
+    padding: 16px 20px; border-bottom: 1px solid var(--md-outline-variant);
+  }
+  .sheet-head h2 { font-size: 17px; margin: 0; font-weight: 600; white-space: nowrap; }
+  .sheet-body { flex: 1; overflow-y: auto; padding: 20px; -webkit-overflow-scrolling: touch; }
+  .sheet-foot {
+    display: flex; gap: 8px; align-items: center;
+    padding: 14px 20px; border-top: 1px solid var(--md-outline-variant);
+    background: var(--md-surface-container);
+  }
+  .group-title { font-size: 13px; font-weight: 600; color: var(--md-primary); margin: 0 0 14px; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 12px; color: var(--md-on-surface-variant); margin-bottom: 6px; }
+  .field input, .field select { width: 100%; }
+  .field .tip { font-size: 11px; line-height: 1.7; color: var(--md-outline); margin-top: 6px; }
+  .probe {
+    display: none; font-size: 12px; line-height: 1.7;
+    padding: 10px 12px; border-radius: 10px; margin-bottom: 16px;
+    word-break: break-word;
+  }
+  .probe.show { display: block; }
+  .probe.ok { background: #E6F4EA; color: #1E4620; }
+  .probe.bad { background: var(--md-error-container); color: var(--md-on-error-container); }
+  .probe.wait { background: var(--md-surface-container-high); color: var(--md-on-surface-variant); }
+
   .lesson {
     display: flex; gap: 16px;
     padding: 16px 20px;
@@ -226,6 +273,8 @@
   /* 手机竖屏：顶栏三样东西挤在一行，给状态和按钮让位 */
   @media (max-width: 560px) {
     .top-bar { padding: 0 14px; gap: 8px; height: 60px; }
+    .sheet { width: 100%; }
+    .sheet-body { padding: 16px; }
     .brand { font-size: 15px; }
     .pill { font-size: 12px; padding: 5px 11px; }
     .key-panel { top: 46px; }
@@ -242,6 +291,7 @@
   <span class="brand">LuminClass Hub</span>
   <span class="spacer"></span>
   <span class="pill" id="status"><span class="dot"></span><span id="status-text">检查中…</span></span>
+  <button class="btn tonal small" id="settings-btn">设置</button>
   <div class="key-wrap">
     <button class="btn tonal small" id="key-btn" aria-haspopup="true">密钥</button>
     <div class="key-panel" id="key-panel" role="dialog" aria-label="访问密钥">
@@ -282,8 +332,71 @@
   </div>
   <div class="panel" id="answer" style="margin-top:12px; display:none"></div>
 
-  <footer>LuminClass Hub 0.2.1 · Material Design 3 · 系统开启「减少动态效果」时动画自动关闭</footer>
+  <footer>LuminClass Hub 0.2.2 · Material Design 3 · 系统开启「减少动态效果」时动画自动关闭</footer>
 </main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="sheet" id="sheet" role="dialog" aria-label="服务端设置">
+  <div class="sheet-head">
+    <h2>服务端设置</h2>
+    <span class="spacer"></span>
+    <button class="btn tonal small" id="sheet-close">关闭</button>
+  </div>
+
+  <div class="sheet-body">
+    <div class="group-title">DeepSeek · 全天终稿与提问</div>
+
+    <div class="field">
+      <label for="set-key">API Key</label>
+      <input type="password" id="set-key" placeholder="sk-…" autocomplete="off" spellcheck="false" />
+      <div class="tip" id="set-key-tip">留空保存不会改动已保存的 Key。</div>
+      <button class="btn tonal small" id="set-key-clear" style="margin-top:10px; display:none">清除已保存的 Key</button>
+    </div>
+
+    <div class="field">
+      <label for="set-base">接口地址</label>
+      <input type="text" id="set-base" placeholder="https://api.deepseek.com" spellcheck="false" />
+      <div class="tip">只写到域名（或 <code>/v1</code> 那层），服务端自己拼 <code>/chat/completions</code>。</div>
+    </div>
+
+    <div class="field">
+      <label for="set-model">模型</label>
+      <input type="text" id="set-model" list="model-list" placeholder="deepseek-chat" spellcheck="false" />
+      <datalist id="model-list">
+        <option value="deepseek-chat"></option>
+        <option value="deepseek-reasoner"></option>
+      </datalist>
+      <div class="tip"><code>deepseek-chat</code> 更快更便宜；<code>deepseek-reasoner</code> 更细但慢一倍。</div>
+    </div>
+
+    <div class="field">
+      <label for="set-final">终稿每日上限（次）</label>
+      <input type="number" id="set-final" min="0" max="1000" step="1" />
+      <div class="tip">超了就退回本地拼接，不会报错。填 0 = 完全不调模型。</div>
+    </div>
+
+    <div class="field">
+      <label for="set-ask">提问每日上限（次）</label>
+      <input type="number" id="set-ask" min="0" max="5000" step="1" />
+    </div>
+
+    <div class="probe" id="probe"></div>
+    <div class="tip" style="margin:-6px 0 18px">「测试连接」用的是<b>已保存</b>的配置：改完先点保存，再点测试。</div>
+
+    <div class="field">
+      <label>配置文件</label>
+      <div class="tip" id="set-file" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace"></div>
+      <div class="tip">改完立即生效，不用重启进程；这份文件里有明文 Key，备份时注意。</div>
+    </div>
+  </div>
+
+  <div class="sheet-foot">
+    <button class="btn" id="set-save">保存</button>
+    <button class="btn tonal" id="set-test">测试连接</button>
+    <span class="spacer"></span>
+    <button class="btn tonal" id="set-cancel">取消</button>
+  </div>
+</aside>
 
 <div class="toast" id="toast"></div>
 
@@ -355,7 +468,7 @@ async function loadHealth() {
     const r = await fetch('/health');
     const d = await r.json();
     if (d.ok) {
-      setStatus('服务正常 · ' + d.version + (d.llm ? ' · 终稿模型已接' : ' · 未接模型'), false);
+      setStatus('服务正常 · ' + d.version + (d.llm ? ' · ' + (d.model || '模型已接') : ' · 未接模型'), false);
     } else {
       setStatus('异常', true);
     }
@@ -583,6 +696,128 @@ document.addEventListener('click', e => {
   if (!panel.classList.contains('show')) return;
   if (panel.contains(e.target) || $('key-btn').contains(e.target)) return;
   hideKeyPanel();
+});
+
+/* ---------- 设置 ---------- */
+
+function setProbe(kind, text) {
+  const p = $('probe');
+  if (!text) { p.className = 'probe'; p.textContent = ''; return; }
+  p.className = 'probe show ' + kind;
+  p.textContent = text;
+}
+
+function showSheet() {
+  $('scrim').classList.add('show');
+  $('sheet').classList.add('show');
+  setProbe('', '');
+  loadSettings();
+}
+
+function hideSheet() {
+  $('scrim').classList.remove('show');
+  $('sheet').classList.remove('show');
+}
+
+async function loadSettings() {
+  try {
+    const r = await api('/api/settings');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const s = await r.json();
+
+    // 密钥不回明文：输入框永远留空，占位符告诉用户「已经配过、尾巴是什么」
+    $('set-key').value = '';
+    $('set-key').placeholder = s.deepseekKeySet
+      ? `已保存 ${s.deepseekKeyHint}（留空即不修改）`
+      : 'sk-…（还没配）';
+    $('set-key-tip').textContent = s.deepseekKeySet
+      ? `已配置。今天已用：终稿 ${s.finalUsed}/${s.finalDailyLimit} 次，提问 ${s.askUsed}/${s.askDailyLimit} 次。留空保存不会改动它。`
+      : '还没配 Key：终稿只会把各科摘要拼起来，提问不可用。';
+    $('set-key-clear').style.display = s.deepseekKeySet ? 'inline-block' : 'none';
+
+    $('set-base').value = s.deepseekBaseUrl || '';
+    $('set-model').value = s.deepseekModel || '';
+    $('set-final').value = s.finalDailyLimit;
+    $('set-ask').value = s.askDailyLimit;
+    $('set-file').textContent = s.file || '';
+  } catch (e) {
+    toast(e.needKey ? '先填访问密钥才能改设置' : '读取设置失败：' + e.message);
+  }
+}
+
+async function saveSettings() {
+  const body = {
+    deepseekBaseUrl: $('set-base').value.trim(),
+    deepseekModel: $('set-model').value.trim(),
+    finalDailyLimit: Number($('set-final').value || 0),
+    askDailyLimit: Number($('set-ask').value || 0)
+  };
+  // 留空 = 不传 = 不改；填了才覆盖。这样「只想换模型」时不必把 Key 再打一遍。
+  const k = $('set-key').value.trim();
+  if (k) body.deepseekApiKey = k;
+
+  const btn = $('set-save');
+  btn.disabled = true;
+  btn.textContent = '保存中…';
+  try {
+    const r = await api('/api/settings', { method: 'POST', body: JSON.stringify(body) });
+    const d = await r.json();
+    if (!r.ok || d.ok === false) throw new Error(d.file || ('HTTP ' + r.status));
+    toast('已保存，立即生效');
+    await loadSettings();
+    await loadHealth();
+  } catch (e) {
+    if (!e.needKey) toast('保存失败：' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '保存';
+  }
+}
+
+async function testLlm() {
+  const btn = $('set-test');
+  btn.disabled = true;
+  btn.textContent = '测试中…';
+  setProbe('wait', '正在连接 DeepSeek…');
+  try {
+    const r = await api('/api/settings/test', { method: 'POST', body: '{}' });
+    const d = await r.json();
+    if (d.ok) {
+      setProbe('ok', `连通 · ${d.model} · ${d.latencyMs} ms · 回复：${d.message}`);
+    } else {
+      setProbe('bad', `连不上：${d.message}`);
+    }
+  } catch (e) {
+    setProbe('bad', e.needKey ? '需要访问密钥。' : ('请求失败：' + e.message));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '测试连接';
+  }
+}
+
+// 只填不删的话，配错一次就再也清不掉（清空输入框等于「不修改」），所以单给一个按钮
+$('set-key-clear').addEventListener('click', async () => {
+  if (!confirm('清除后：全天终稿退回各科摘要拼接，提问不可用。确定清除？')) return;
+  try {
+    const r = await api('/api/settings', { method: 'POST', body: JSON.stringify({ deepseekApiKey: '' }) });
+    const d = await r.json();
+    if (!r.ok || d.ok === false) throw new Error(d.file || ('HTTP ' + r.status));
+    toast('已清除 DeepSeek Key');
+    await loadSettings();
+    await loadHealth();
+  } catch (e) {
+    if (!e.needKey) toast('清除失败：' + e.message);
+  }
+});
+
+$('settings-btn').addEventListener('click', showSheet);
+$('sheet-close').addEventListener('click', hideSheet);
+$('set-cancel').addEventListener('click', hideSheet);
+$('scrim').addEventListener('click', hideSheet);
+$('set-save').addEventListener('click', saveSettings);
+$('set-test').addEventListener('click', testLlm);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { hideSheet(); hideKeyPanel(); }
 });
 
 /* ---------- 启动 ---------- */

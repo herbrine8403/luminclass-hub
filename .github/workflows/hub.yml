@@ -83,14 +83,38 @@ jobs:
 
             **接口**：`GET /health`、`POST /api/sessions`（幂等）、`GET /api/sessions`、`GET /api/classes`、`GET|POST /api/summary/final`、`POST /api/ask`。
 
-            **本版修复（0.2.1）**
+            **本版新增：网页里直接配置 DeepSeek**
 
-            网页端上两条记录明明已经收到，页面却一直显示「暂无班级 / 0 节」。两个前端缺陷叠在一起：
+            以前只能靠环境变量，改一次 Key 就得重启进程——手机上 PRoot 里跑的那个尤其难受。
+            现在顶栏有「设置」，抽屉里能改：
 
-            - 页面从 `localStorage['luminclass-key']` 读密钥，但**界面上没有输入入口**，设了 `LUMINCLASS_API_KEY` 的部署永远 401；
-            - 班级列表为空时下拉只有一个空值选项，`state.classId` 恒为空，`loadDay()` 第一行直接 `return`，连请求都不发；
-            - 顺带修了日期初始化用 `toISOString()`（UTC）的问题，国内早上 8 点前打开会显示昨天。
+            - `DeepSeek API Key`（只回显尾巴，不回明文；留空保存 = 不修改，「清除」按钮单独一个）
+            - 接口地址、模型（`deepseek-chat` / `deepseek-reasoner`）
+            - 终稿与提问的每日上限（**填 0 = 关掉模型**，直接退回本地拼接）
+            - 「测试连接」：用已保存的配置真发一次最小请求，把 HTTP 状态、延迟、报错原文摊开——
+              「保存成功」只说明写到磁盘了，说明不了 Key 对不对、模型名存不存在。
 
-            现在顶栏有「密钥」入口，401 时自动展开并给出原因；没有班级时也照常请求当天全部记录（服务端 `classId` 本就是可选参数），下拉新增「全部班级」。
+            配置落在 `data/settings.json`，**改完立即生效，不用重启**。环境变量只作为首次启动的初始值，
+            文件一旦生成就以文件为准（否则在页面上删掉的 Key，重启又会被环境变量捡回来）。
+
+            **顺带修的安全问题**：`GET /api/summary/final` 之前漏了鉴权，只要知道域名、不带 Key
+            也能读到当天终稿——终稿里是班级原话摘要。现在和其它接口一样要 `X-Api-Key`。
+
+            **接口**：`GET /health`（新增 `model` 字段）、`POST /api/sessions`（幂等）、`GET /api/sessions`、
+            `GET /api/classes`、`GET|POST /api/summary/final`、`POST /api/ask`、
+            `GET|POST /api/settings`、`POST /api/settings/test`。
+
+            **环境变量**（仅在首次启动、还没有 `settings.json` 时使用）
+
+            | 变量 | 默认 | 说明 |
+            |---|---|---|
+            | `PORT` | `8080` | 监听端口 |
+            | `LUMINCLASS_API_KEY` | 空 | 空 = 不鉴权；生产必须设 |
+            | `LUMINCLASS_DATA` | `./data` | 数据目录 |
+            | `DEEPSEEK_API_KEY` | 空 | 可留空，之后在网页「设置」里填 |
+            | `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | |
+            | `DEEPSEEK_MODEL` | `deepseek-chat` | |
+            | `DEEPSEEK_DAILY_LIMIT` | `5` | 终稿每天上限 |
+            | `DEEPSEEK_ASK_LIMIT` | `50` | 提问每天上限 |
           files: |
             build/libs/*.jar
