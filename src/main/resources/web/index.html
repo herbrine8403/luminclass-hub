@@ -275,13 +275,21 @@
     .top-bar { padding: 0 14px; gap: 8px; height: 60px; }
     .sheet { width: 100%; }
     .sheet-body { padding: 16px; }
+    /* 加了「设置」入口以后顶栏多一个按钮：让状态胶囊可缩、文字打省略号，
+       按钮保住完整宽度——按钮被截掉一半比状态少显示几个字难受得多。 */
+    .pill { flex: 0 1 auto; min-width: 0; }
+    .pill #status-text {
+      display: inline-block; overflow: hidden; text-overflow: ellipsis;
+      white-space: nowrap; max-width: 38vw;
+    }
+    .btn.small { padding: 8px 12px; }
     .brand { font-size: 15px; }
     .pill { font-size: 12px; padding: 5px 11px; }
     .key-panel { top: 46px; }
     main { padding: 24px 16px 88px; }
     h1 { font-size: 26px; line-height: 34px; }
   }
-  @media (max-width: 400px) {
+  @media (max-width: 480px) {
     .brand { display: none; }
   }
 </style>
