@@ -36,7 +36,9 @@ data class HealthResponse(
     val time: String,
     val lessons: Int = 0,
     val llm: Boolean = false,
-    val model: String = "local"
+    val model: String = "local",
+    val dbKb: Long = 0,
+    val jobs: Int = 0
 )
 
 @Serializable

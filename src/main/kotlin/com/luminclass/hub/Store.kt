@@ -1,98 +1,96 @@
 package com.luminclass.hub
 
-import kotlinx.serialization.json.Json
 import java.io.File
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.time.LocalDate
 
 /**
- * 文件存储。
+ * 旧的 `LessonRecord` 门面，签名保持不变，内部改走 SQLite。
  *
- * 一个班一天几十节课，全校也就几千条，SQLite 在这个量级上带来的是运维负担而不是收益。
- * 目录结构 `data/sessions/<date>/<id>.json` 直接可以 rsync 备份、可以直接 grep。
+ * 保留它的唯一理由是**兼容已经装在教室机上的 0.2.x 客户端**——它们还在打
+ * `/api/sessions`，不能因为服务端重构就集体失效。新代码一律直接用 [LessonStore]。
+ *
+ * 注意：这里的 byDate 会为每节课回填 segments（旧协议要求整条记录完整），
+ * 所以它比 v2 的列表接口慢得多。前端切到 v2 之后这条路只剩采集端在用。
  */
 object Store {
     val root: File = File(System.getenv("LUMINCLASS_DATA") ?: "data").absoluteFile
-
-    private val json = Json {
-        prettyPrint = true
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
 
     init {
         root.mkdirs()
     }
 
-    private fun dir(date: String) = File(root, "sessions/$date").also { it.mkdirs() }
-
-    fun save(lesson: LessonRecord): Boolean = runCatching {
-        val target = File(dir(lesson.date), "${lesson.id}.json".sanitize())
-        val tmp = File(target.parentFile, target.name + ".tmp")
-        tmp.writeText(json.encodeToString(LessonRecord.serializer(), lesson))
-        Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        true
-    }.getOrDefault(false)
+    fun save(lesson: LessonRecord): Boolean =
+        runCatching { LessonStore.ingest(lesson) }.getOrDefault(false)
 
     fun load(date: String, id: String): LessonRecord? {
-        val f = File(dir(date), "${id}.json".sanitize())
-        if (!f.isFile) return null
-        return runCatching { json.decodeFromString(LessonRecord.serializer(), f.readText()) }.getOrNull()
+        val detail = LessonStore.detail(id) ?: return null
+        return assemble(detail)
     }
 
-    fun byDate(date: String, classId: String? = null): List<LessonRecord> {
-        val d = File(root, "sessions/$date")
-        if (!d.isDirectory) return emptyList()
-        return d.listFiles { f -> f.isFile && f.name.endsWith(".json") }
-            ?.mapNotNull { runCatching { json.decodeFromString(LessonRecord.serializer(), it.readText()) }.getOrNull() }
-            ?.filter { classId == null || it.classId == classId }
-            ?.sortedBy { it.startAt }
-            ?: emptyList()
-    }
+    fun byDate(date: String, classId: String? = null): List<LessonRecord> =
+        LessonStore.list(from = date, to = date, classId = classId, limit = 100).items.mapNotNull { item ->
+            LessonStore.detail(item.id)?.let { assemble(it) }
+        }
 
     fun classes(days: Int = 30): List<ClassSummary> {
         val cutoff = LocalDate.now().minusDays(days.toLong()).toString()
-        val acc = linkedMapOf<String, ClassSummary>()
-        val sessionRoot = File(root, "sessions")
-        sessionRoot.listFiles { f -> f.isDirectory && f.name >= cutoff }?.forEach { day ->
-            day.listFiles { f -> f.isFile && f.name.endsWith(".json") }?.forEach { f ->
-                val rec = runCatching { json.decodeFromString(LessonRecord.serializer(), f.readText()) }.getOrNull()
-                    ?: return@forEach
-                val prev = acc[rec.classId]
-                acc[rec.classId] = if (prev == null) {
-                    ClassSummary(rec.classId, rec.className, 1, rec.date)
-                } else {
-                    prev.copy(
-                        lessons = prev.lessons + 1,
-                        className = rec.className.ifBlank { prev.className },
-                        lastDate = maxOf(prev.lastDate, rec.date)
-                    )
-                }
+        return ClassStore.list()
+            .filter { it.lastDate >= cutoff }
+            .map { ClassSummary(it.id, it.name, it.lessons, it.lastDate) }
+    }
+
+    fun saveDigest(digest: DailyDigest): Boolean = runCatching {
+        Db.tx { c ->
+            c.prepareStatement("DELETE FROM digests WHERE scope='day' AND class_id=? AND period_start=?").use { ps ->
+                ps.setString(1, digest.classId); ps.setString(2, digest.date); ps.executeUpdate()
+            }
+            c.prepareStatement(
+                "INSERT INTO digests(id, scope, class_id, subject_id, period_start, period_end, text, model, created_at) VALUES(?,?,?,?,?,?,?,?,?)"
+            ).use { ps ->
+                ps.setString(1, "dg_" + digest.date + "_" + digest.classId)
+                ps.setString(2, "day")
+                ps.setString(3, digest.classId)
+                ps.setString(4, null)
+                ps.setString(5, digest.date)
+                ps.setString(6, digest.date)
+                ps.setString(7, digest.text)
+                ps.setString(8, digest.model)
+                ps.setString(9, digest.createdAt)
+                ps.executeUpdate()
             }
         }
-        return acc.values.sortedByDescending { it.lastDate }
+        true
+    }.getOrDefault(false)
+
+    fun loadDigest(classId: String, date: String): DailyDigest? = Db.queryOne(
+        "SELECT text, model, created_at FROM digests WHERE scope='day' AND class_id=? AND period_start=?",
+        classId, date
+    ) { rs ->
+        val className = ClassStore.list().firstOrNull { it.id == classId }?.name ?: ""
+        DailyDigest(classId, className, date, rs.getString(1), rs.getString(2), rs.getString(3))
     }
 
-    fun saveDigest(digest: DailyDigest) = runCatching {
-        val f = File(root, "summaries/${digest.classId}/${digest.date}.json".sanitize())
-        f.parentFile.mkdirs()
-        f.writeText(json.encodeToString(DailyDigest.serializer(), digest))
-    }.isSuccess
+    fun lessonCount(): Int = Db.queryOne("SELECT count(*) FROM lessons WHERE deleted_at IS NULL") { it.getInt(1) } ?: 0
 
-    fun loadDigest(classId: String, date: String): DailyDigest? {
-        val f = File(root, "summaries/$classId/$date.json".sanitize())
-        if (!f.isFile) return null
-        return runCatching { json.decodeFromString(DailyDigest.serializer(), f.readText()) }.getOrNull()
+    private fun assemble(detail: LessonDetail): LessonRecord {
+        val segs = LessonStore.segments(detail.item.id, limit = 2000)
+        return LessonRecord(
+            id = detail.item.id,
+            date = detail.item.date,
+            classId = detail.item.classId,
+            className = detail.item.className,
+            index = detail.item.period,
+            subject = detail.item.subject,
+            startAt = detail.item.startAt,
+            endAt = detail.item.endAt,
+            state = detail.item.state,
+            segments = segs.map { TranscriptSegment(it.startMs, it.endMs, it.text) },
+            shots = detail.shots.map { ShotRef(it.file, it.atMs, "") },
+            summary = detail.summary,
+            summaryModel = detail.summaryModel,
+            speechMs = detail.item.speechMs,
+            syncedAt = null,
+            note = detail.note
+        )
     }
-
-    fun lessonCount(): Int {
-        val sessionRoot = File(root, "sessions")
-        return sessionRoot.listFiles { f -> f.isDirectory }
-            ?.sumOf { d -> d.listFiles { f -> f.isFile && f.name.endsWith(".json") }?.size ?: 0 }
-            ?: 0
-    }
-
-    /** 防止 id 里带 `../` 写到目录外面去。 */
-    private fun String.sanitize(): String = replace(Regex("[^\\w\\-.]"), "_")
 }

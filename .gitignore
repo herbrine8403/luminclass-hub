@@ -20,3 +20,7 @@ secrets/
 
 # Kotlin 编译会话缓存
 .kotlin/
+
+# 前端工程：源码提交，依赖与产物不提交（产物由 CI 构建后塞进 jar）
+web/node_modules/
+web/dist/

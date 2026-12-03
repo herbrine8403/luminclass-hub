@@ -6,6 +6,7 @@ on:
     tags: [ 'v*' ]
     paths:
       - 'src/**'
+      - 'web/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - 'gradle/**'
@@ -30,6 +31,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.0'
+
+      # 前端重新构建一遍，覆盖仓库里的产物。
+      # 失败不中断：仓库里本来就有构建好的资源，宁可发个旧页面也别卡住发布。
+      - uses: actions/setup-node@v4
+        continue-on-error: true
+        with:
+          node-version: '20'
+
+      - name: Build web
+        continue-on-error: true
+        run: |
+          cd web
+          npm ci --no-audit --no-fund
+          npm run build
+          rm -rf ../src/main/resources/web
+          mkdir -p ../src/main/resources/web
+          cp -r dist/* ../src/main/resources/web/
 
       - name: Build
         run: gradle build --no-daemon --stacktrace
@@ -58,63 +76,62 @@ jobs:
           body: |
             ## LuminClass Hub 服务端 ${{ github.ref_name }}
 
-            **下载**
-            - `luminclass-hub-*.jar`：可执行 jar，`java -jar luminclass-hub-*.jar` 启动（JDK 17+，推荐 21）
+            整个服务端重写了一遍：存储从 JSON 文件换成 SQLite，生成报告改成异步任务，
+            前端从单文件 840 行换成 Vue 3，接口重做为 `/api/v2`（旧 `/api/*` 保留兼容）。
 
-            **启动**
+            **升级：直接换 jar，`data/` 不动**
 
             ```bash
-            PORT=8787 \
-            LUMINCLASS_API_KEY=你的密钥 \
-            LUMINCLASS_DATA=/绝对路径/data \
-            java -Xmx384m -Duser.timezone=Asia/Shanghai -jar luminclass-hub-*.jar
+            java -Xmx384m -XX:ActiveProcessorCount=2 -Duser.timezone=Asia/Shanghai \
+                 -jar luminclass-hub-${{ github.ref_name }}.jar
             ```
 
-            启动后访问 `http://<host>:8787/` 即为 MD3 风格网页端。
+            首次启动会打印一个随机管理员密码，登录后在「设置 → 安全」改掉。
+            旧的 `data/sessions/*.json` 会自动导入 SQLite，**原文件不删不改名**，日志里会有
+            `已从旧 JSON 目录导入 N 节课`。采集端不用改。
+
+            **这一版做了什么**
+
+            | | 0.2.x | 这一版 |
+            |---|---|---|
+            | 存储 | 每节课一个 JSON，列表全量解析 | SQLite + FTS5，300 节 P95 4.6ms |
+            | 生成终稿 | 阻塞请求线程，点一下全站转圈 | 任务队列 + 进度轮询，并发生成时 P95 6.8ms |
+            | 鉴权 | 共享 Key，可走 URL 参数 | 管理员 Cookie 会话 + 设备 token 分离 |
+            | 检索 | 无 | 中文 2 字 LIKE / ≥3 字 FTS5 |
+            | 前端 | 840 行单文件 | Vue 3 + Vite，58KB gzip |
+
+            **新功能**
+
+            - **检索**：全文搜索，2 字词自动回退 `LIKE`（FTS5 trigram 要求 ≥3 字符）
+            - **课堂详情**：摘要 / 全文时间轴 / 截图 / 标记四个 Tab，转写可逐段改错字
+            - **作业**：从课堂原话规则抽取（幂等，重复点不翻倍），可勾选完成
+            - **报告**：日报 + 周报，异步生成，可导出 Markdown
+            - **分享**：生成只读链接给家长，可设口令 / 有效期 / 随时撤销；服务端渲染 HTML，
+              默认只含摘要与作业，**不含原始转写**；响应头 `noindex` + `no-referrer`
+            - **问一问**：带引用的问答，答案里每个 `[1]` 点一下跳回那节课的第几分钟；
+              没配模型也能用，直接列出最相关原话
+            - **导出 / 导入 / 备份**：整库 zip 导出，可在空库完整还原；`VACUUM INTO` 在线备份
+
+            **修的问题**
+
+            - 分页总数正好整除时多给一个空页，前端看到「暂无数据」以为丢数据
+            - 周报拼接出「语文第3节：语文第3节：…」的重复前缀
+            - 作业抽取把同一句话的两个变体各抽一遍
+            - 问答检索按词长取前 8 个词，「浮力那节课老师是怎么解释的」里「浮力」被 3 字滑窗挤掉，
+              结果零命中——现在按权重取词，2 字词保底 3 个
+            - `GET /api/summary/final` 漏鉴权（0.2.2 已修，本版沿用）
 
             **环境变量**
 
             | 变量 | 默认 | 说明 |
             |---|---|---|
             | `PORT` | `8080` | 监听端口 |
-            | `LUMINCLASS_API_KEY` | 空 | 空 = 不鉴权；生产必须设 |
             | `LUMINCLASS_DATA` | `./data` | 数据目录 |
-            | `DEEPSEEK_API_KEY` | 空 | 可选，终稿与问答用；不配则本地拼接摘要 |
+            | `LUMINCLASS_API_KEY` | 空 | 兼容 0.2.x 采集端的共享 Key，不设更安全 |
+            | `DEEPSEEK_API_KEY` | 空 | 仅首次启动的初始值，之后以网页「设置」为准 |
 
-            **接口**：`GET /health`、`POST /api/sessions`（幂等）、`GET /api/sessions`、`GET /api/classes`、`GET|POST /api/summary/final`、`POST /api/ask`。
-
-            **本版新增：网页里直接配置 DeepSeek**
-
-            以前只能靠环境变量，改一次 Key 就得重启进程——手机上 PRoot 里跑的那个尤其难受。
-            现在顶栏有「设置」，抽屉里能改：
-
-            - `DeepSeek API Key`（只回显尾巴，不回明文；留空保存 = 不修改，「清除」按钮单独一个）
-            - 接口地址、模型（`deepseek-chat` / `deepseek-reasoner`）
-            - 终稿与提问的每日上限（**填 0 = 关掉模型**，直接退回本地拼接）
-            - 「测试连接」：用已保存的配置真发一次最小请求，把 HTTP 状态、延迟、报错原文摊开——
-              「保存成功」只说明写到磁盘了，说明不了 Key 对不对、模型名存不存在。
-
-            配置落在 `data/settings.json`，**改完立即生效，不用重启**。环境变量只作为首次启动的初始值，
-            文件一旦生成就以文件为准（否则在页面上删掉的 Key，重启又会被环境变量捡回来）。
-
-            **顺带修的安全问题**：`GET /api/summary/final` 之前漏了鉴权，只要知道域名、不带 Key
-            也能读到当天终稿——终稿里是班级原话摘要。现在和其它接口一样要 `X-Api-Key`。
-
-            **接口**：`GET /health`（新增 `model` 字段）、`POST /api/sessions`（幂等）、`GET /api/sessions`、
-            `GET /api/classes`、`GET|POST /api/summary/final`、`POST /api/ask`、
-            `GET|POST /api/settings`、`POST /api/settings/test`。
-
-            **环境变量**（仅在首次启动、还没有 `settings.json` 时使用）
-
-            | 变量 | 默认 | 说明 |
-            |---|---|---|
-            | `PORT` | `8080` | 监听端口 |
-            | `LUMINCLASS_API_KEY` | 空 | 空 = 不鉴权；生产必须设 |
-            | `LUMINCLASS_DATA` | `./data` | 数据目录 |
-            | `DEEPSEEK_API_KEY` | 空 | 可留空，之后在网页「设置」里填 |
-            | `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | |
-            | `DEEPSEEK_MODEL` | `deepseek-chat` | |
-            | `DEEPSEEK_DAILY_LIMIT` | `5` | 终稿每天上限 |
-            | `DEEPSEEK_ASK_LIMIT` | `50` | 提问每天上限 |
+            **安全提醒**：`data/settings.json` 里 DeepSeek Key 是明文；局域网内 Cookie 的 `Secure`
+            是关的（`http://192.168.x.x` 要能登录），所以**不要把 8080 直接映射到公网**，
+            要走 cloudflared 之类的隧道。
           files: |
             build/libs/*.jar

@@ -186,7 +186,7 @@ fun Application.apiRoutes() {
     }
 }
 
-private fun currentView(): SettingsView {
+internal fun currentView(): SettingsView {
     val c = Settings.get()
     return SettingsView(
         deepseekKeySet = c.deepseekApiKey.isNotBlank(),
@@ -214,7 +214,7 @@ private fun authorized(call: ApplicationCall, apiKey: String): Boolean {
  * 没配 DeepSeek 也要能出东西——那就本地拼接各科摘要，标注 model=local。
  * 老师看到的是「有内容但没那么聪明」，而不是一个转圈的空壳。
  */
-private fun buildDigest(classId: String, date: String, lessons: List<LessonRecord>): DailyDigest {
+internal fun buildDigest(classId: String, date: String, lessons: List<LessonRecord>): DailyDigest {
     val className = lessons.firstOrNull()?.className.orEmpty()
     val material = lessons.joinToString("\n\n") { r ->
         val body = r.summary ?: r.segments.joinToString("") { it.text }.take(600)

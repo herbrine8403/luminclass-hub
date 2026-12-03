@@ -7,7 +7,13 @@ plugins {
 }
 
 group = "com.luminclass"
-version = "0.2.2"
+version = "0.3.0"
+
+repositories {
+    // 这台机器上 repo1.maven.org 不通，走阿里云聚合仓；保留 central 作为兜底
+    maven("https://maven.aliyun.com/repository/public")
+    mavenCentral()
+}
 
 kotlin {
     compilerOptions {
@@ -25,6 +31,8 @@ dependencies {
     implementation("io.ktor:ktor-server-netty-jvm:3.6.2")
     implementation("io.ktor:ktor-server-content-negotiation-jvm:3.6.2")
     implementation("io.ktor:ktor-serialization-kotlinx-json-jvm:3.6.2")
+    // SQLite：自带 linux-aarch64 native，PRoot 里可用；FTS5 + trigram 从 3.34 起就有
+    implementation("org.xerial:sqlite-jdbc:3.49.1.0")
     implementation("ch.qos.logback:logback-classic:1.5.38")
 }
 
